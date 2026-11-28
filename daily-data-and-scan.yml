@@ -1,0 +1,37 @@
+name: Daily Price Fetch & Signal Scan
+
+on:
+  schedule:
+    # 20:10 UTC (4:10pm EDT) & 21:10 UTC (4:10pm EST) weekdays — finishes before 4:25pm ET paper-trade.yml
+    - cron: '10 20 * * 1-5'
+    - cron: '10 21 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Fetch & validate daily prices
+        run: node scripts/fetch-prices.mjs
+
+      - name: Run daily signal scan (writes data/signals-today.json)
+        run: node scripts/run-scan.mjs
+
+      - name: Commit data/prices.json & data/signals-today.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/prices.json data/signals-today.json
+          git diff --staged --quiet || git commit -m "chore(data): daily prices & signals $(date -u +%Y-%m-%d)"
+          git push
