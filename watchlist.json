@@ -88,6 +88,5 @@
     "SYM": "Industrials",
     "NTNX": "Tech"
   },
-  "earningsDates": {},
-  "_comment": "Add upcoming earnings dates as YYYY-MM-DD in earningsDates or populate automatically via Finnhub/Nasdaq free calendar in fetch-prices.mjs."
+  "earningsDates": {}
 }

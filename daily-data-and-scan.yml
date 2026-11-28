@@ -2,7 +2,6 @@ name: Daily Price Fetch & Signal Scan
 
 on:
   schedule:
-    # 20:10 UTC (4:10pm EDT) & 21:10 UTC (4:10pm EST) weekdays — finishes before 4:25pm ET paper-trade.yml
     - cron: '10 20 * * 1-5'
     - cron: '10 21 * * 1-5'
   workflow_dispatch:

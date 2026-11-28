@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """
 StockSignaler Backtest Audit (Jan 1, 2021 -> Today)
-Dependencies: pandas, numpy, requests (or yfinance if installed; uses Yahoo chart API directly with zero exotic deps).
-Usage:
-    python scripts/backtest_audit.py
-Outputs:
-    data/backtest.json  (commit this file to your repo so the Backtest tab displays live audited metrics)
+Dependencies: pandas, numpy, requests
+Usage: python scripts/backtest_audit.py
+Outputs: data/backtest.json
 """
 import json, math, time, os
 from datetime import datetime, timezone
@@ -14,11 +12,10 @@ import pandas as pd
 import requests
 
 START_DATE = "2021-01-01"
-SLIPPAGE_BPS = 10   # 0.10% per side (20 bps round-trip)
-COMMISSION_BPS = 0  # $0 retail equity commission
+SLIPPAGE_BPS = 10
+COMMISSION_BPS = 0
 ENTRY_ASSUMPTION = "Next-Open Fill (signal computed on Day T close, entered Day T+1 open, exited Day T+1+hold close)"
 
-# Generic 30-ticker universe + broader liquid/delisted-aware names (survivorship-aware note included)
 UNIVERSE = [
     "AAPL","MSFT","NVDA","AMZN","GOOGL","META","TSLA","AVGO","AMD","NFLX",
     "JPM","V","MA","UNH","LLY","XOM","COST","HD","PG","JNJ",
@@ -69,7 +66,7 @@ def summarize_trades(trades_df):
     avg_loss = float(losses.mean() * 100) if len(losses) else 0.0
     expectancy = float(rets.mean() * 100)
     pf = float(wins.sum() / abs(losses.sum())) if len(losses) and abs(losses.sum()) > 0 else 99.0
-    eq = np.cumprod(1 + rets * 0.15)  # 15% position weight proxy
+    eq = np.cumprod(1 + rets * 0.15)
     peak = np.maximum.accumulate(eq)
     mdd = float(((eq - peak) / peak).min() * 100)
     yearly = {}
@@ -104,10 +101,7 @@ def main():
     spy["ma200"] = spy["close"].rolling(200).mean()
     cost = (SLIPPAGE_BPS + COMMISSION_BPS) * 2 / 10000.0
 
-    # Signal #3: 5% below 63d low + SPY>200d + $20M vol, 5-day hold, next-open fill
-    s3_rows = []
-    # Signal #4 comparison: RSI(2)<5 + 200d filter, exit close>MA5 vs exit RSI>50
-    s4_ma5_rows, s4_rsi50_rows = [], []
+    s3_rows, s4_ma5_rows, s4_rsi50_rows = [], [], []
 
     for sym in UNIVERSE:
         if sym not in data or len(data[sym]) < 250: continue
@@ -124,21 +118,17 @@ def main():
             d = dates[i]
             if d not in spy.index: continue
             row = df.iloc[i]
-            # S3
             if row["close"] <= row["low63"] * 0.95 and spy.loc[d, "close"] > spy.loc[d, "ma200"] and row["dolvol"] >= 20e6:
                 entry_px = df.iloc[i + 1]["open"]
                 exit_px = df.iloc[min(i + 5, len(dates) - 1)]["close"]
                 s3_rows.append({"entry_date": dates[i + 1], "ticker": sym, "net_ret": (exit_px / entry_px - 1) - cost})
-            # S4
             if row["rsi2"] < 5 and row["close"] > row["ma200"]:
                 entry_px = df.iloc[i + 1]["open"]
-                # Exit on close > MA5 (max 10d)
                 ex_ma5 = df.iloc[min(i + 10, len(dates) - 1)]["close"]
                 for k in range(i + 1, min(i + 11, len(dates))):
                     if df.iloc[k]["close"] > df.iloc[k]["ma5"]:
                         ex_ma5 = df.iloc[k]["close"]; break
                 s4_ma5_rows.append({"entry_date": dates[i + 1], "ticker": sym, "net_ret": (ex_ma5 / entry_px - 1) - cost})
-                # Exit on RSI(2) > 50 (max 10d)
                 ex_r50 = df.iloc[min(i + 10, len(dates) - 1)]["close"]
                 for k in range(i + 1, min(i + 11, len(dates))):
                     if df.iloc[k]["rsi2"] > 50:
@@ -149,11 +139,9 @@ def main():
     s4_ma5_df = decluster_by_date(pd.DataFrame(s4_ma5_rows))
     s4_rsi50_df = decluster_by_date(pd.DataFrame(s4_rsi50_rows))
 
-    # Walk-forward split (In-Sample 2021-2023, Out-of-Sample 2024-2026)
     s4_is = s4_ma5_df[s4_ma5_df["entry_date"] < "2024-01-01"] if not s4_ma5_df.empty else s4_ma5_df
     s4_oos = s4_ma5_df[s4_ma5_df["entry_date"] >= "2024-01-01"] if not s4_ma5_df.empty else s4_ma5_df
 
-    # Benchmarks: Buy & Hold SPY/QQQ + Random 5-day entries
     spy_sub = spy[spy.index >= START_DATE]
     qqq_sub = data["QQQ"][data["QQQ"].index >= START_DATE]
     rng = np.random.default_rng(42)

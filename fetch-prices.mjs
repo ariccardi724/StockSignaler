@@ -7,8 +7,8 @@ import path from 'node:path';
 
 const WATCHLIST_PATH = path.resolve('data/watchlist.json');
 const OUT_PATH = path.resolve('data/prices.json');
-const MIN_SUCCESS_RATIO = 0.80; // Require at least 80% of tickers to succeed
-const MAX_ABS_DAILY_JUMP = 0.45; // Reject absurd >45% single-day jumps (except VIX)
+const MIN_SUCCESS_RATIO = 0.80;
+const MAX_ABS_DAILY_JUMP = 0.45;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -42,7 +42,6 @@ async function fetchYahoo(symbol) {
 }
 
 async function fetchStooq(symbol) {
-  // Stooq uses .us suffix for US equities and ^vix for VIX (VIX3M not always on Stooq)
   const stooqSym = symbol.startsWith('^') ? symbol.toLowerCase() : `${symbol.toLowerCase()}.us`;
   const url = `https://stooq.com/q/d/l/?s=${encodeURIComponent(stooqSym)}&i=d`;
   const res = await fetch(url, { headers: { 'User-Agent': 'StockSignaler-GHA/2.0' } });
@@ -67,7 +66,6 @@ async function fetchStooq(symbol) {
       v: Math.round(parseFloat(v) || 0)
     });
   }
-  // Keep last ~504 trading days (~2y)
   return { source: 'stooq', rows: rows.slice(-504) };
 }
 
@@ -75,7 +73,6 @@ function validateSeries(symbol, rows) {
   if (!rows || rows.length < 60) return { ok: false, reason: 'Too few bars (<60)' };
   const isVolIndex = symbol.startsWith('^VIX');
   const maxJump = isVolIndex ? 1.20 : MAX_ABS_DAILY_JUMP;
-  // Check last 10 bars for absurd jumps / bad ticks
   const recent = rows.slice(-10);
   for (let i = 1; i < recent.length; i++) {
     const prev = recent[i - 1].c;

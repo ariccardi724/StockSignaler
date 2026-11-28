@@ -1,8 +1,6 @@
 // signaler-v2-engine.js
-// Drop-in module loaded AFTER signaler-addons.js and signaler-ui.js.
-// Reads same-origin data/prices.json & data/backtest.json (zero allorigins/corsproxy).
 (function () {
-  const WORKER_URL = ''; // Optional: set to your Cloudflare Worker URL for live ticker / ORB #6 lookups
+  const WORKER_URL = '';
   const BACKUP_REMINDER_DAYS = 14;
 
   const sma = (arr, n) => arr.length < n ? null : arr.slice(-n).reduce((a, b) => a + b, 0) / n;
@@ -17,7 +15,6 @@
     return 100 - 100 / (1 + rs);
   }
 
-  // Signal #1 RSI sizing band rule (complete coverage)
   function s1RsiSizing(r) {
     if (r == null) return { band: 'N/A', size: '0% (No data)' };
     if (r < 25) return { band: '<25', size: '125% (Oversold boost, cap at max risk)' };
@@ -74,8 +71,7 @@
       const d = document.createElement('section');
       d.id = 'ss-regime-host';
       d.className = 'ss-regime-bar';
-      const anchor = document.querySelector('main') || document.body;
-      anchor.prepend(d);
+      (document.querySelector('main') || document.body).prepend(d);
       return d;
     })();
 
@@ -92,7 +88,6 @@
     return { regime, spyAbove200: spyLast > spy200, vix, ratio, breadth };
   }
 
-  // Wire SSUI.update(1..6, SS.prox.s1..s6(...), {series, levels})
   function wireSignals(prices, sym = 'SPY', regimeInfo) {
     if (!window.SSUI || !window.SS?.prox) return;
     const bars = prices.tickers?.[sym]?.bars || prices.tickers?.SPY?.bars || [];
@@ -117,7 +112,6 @@
     try { window.SSUI.update(6, window.SS.prox.s6(close, bars.at(-1).h, bars.at(-1).l), { series: last60, levels: [{ label: 'Prior High', v: bars.at(-2).h }] }); } catch {}
   }
 
-  // Quality of Life: .ics sell-date export, Trade-Log JSON backup/restore, Theme toggle
   function exportSellDateICS(ticker, sellDateYYYYMMDD) {
     const dt = sellDateYYYYMMDD.replace(/-/g, '');
     const ics = [
